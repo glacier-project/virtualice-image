@@ -1,41 +1,22 @@
 services:
-  rabbitmq:
-    image: 'bitnamilegacy/rabbitmq:4.1.2'
-    hostname: rabbitmq
-    ports:
-      - '30690:30690' # AMQP port
-      - '15672:15672' # management UI
-    environment:
-      - RABBITMQ_NODE_PORT_NUMBER=30690
-      - RABBITMQ_VHOST=/rpc
-      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
-      - RABBITMQ_MANAGEMENT_ALLOW_WEB_ACCESS=true
-    healthcheck:
-      test: rabbitmq-diagnostics check_port_connectivity
-      interval: 5s
-      timeout: 30s
-      retries: 10
-    networks:
-      - net
-  kafka-0:
-    hostname: kafka-0
+  # one Kafka broker (KRaft, broker + controller): enough on one PC, the real line has three
+  kafka:
+    hostname: kafka
     image: 'bitnamilegacy/kafka:4.0.0'
     ports:
-      - '9092'
-      - '9093:9093'
-      - '9094'
+      # ICE Teach (Unity) on the same PC: loopback only, nothing listens on the school / home network
+      - '127.0.0.1:9093:9093'
     environment:
-      - BITNAMI_DEBUG=yes # Enable debug mode
+      - KAFKA_HEAP_OPTS=-Xmx512m -Xms256m   # default 1 GB: a handful of topics needs far less
       # KRaft settings
       - KAFKA_CFG_NODE_ID=0
       - KAFKA_CFG_PROCESS_ROLES=broker,controller
-      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=0@kafka-0:9094,1@kafka-1:9094,2@kafka-2:9094
+      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=0@kafka:9094
       - KAFKA_KRAFT_MODE=true
       - KAFKA_KRAFT_CLUSTER_ID=1d14cbea-6d9e-4e9a-8f62-66f5c8f2b1f1
       # Listeners
       - KAFKA_CFG_LISTENERS=INTERNAL://:9092,EXTERNAL://:9093,CONTROLLER://:9094
-      - KAFKA_CFG_ADVERTISED_LISTENERS=INTERNAL://:9092,EXTERNAL://localhost:9093,CONTROLLER://kafka-0:9094
+      - KAFKA_CFG_ADVERTISED_LISTENERS=INTERNAL://kafka:9092,EXTERNAL://127.0.0.1:9093
       - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=INTERNAL:SASL_PLAINTEXT,EXTERNAL:SASL_PLAINTEXT,CONTROLLER:PLAINTEXT
       - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
       - KAFKA_CFG_INTER_BROKER_LISTENER_NAME=INTERNAL
@@ -43,11 +24,11 @@ services:
       - KAFKA_CLIENT_PASSWORDS=${KAFKA_CLIENT_PASSWORD}
       - KAFKA_CFG_SASL_ENABLED_MECHANISMS=PLAIN,SCRAM-SHA-256,SCRAM-SHA-512
       - KAFKA_CFG_SASL_MECHANISM_INTER_BROKER_PROTOCOL=SCRAM-SHA-512
-      # Clustering
-      - KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR=3
-      - KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=3
-      - KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR=2
-      # Configuration
+      # single broker: everything with one replica
+      - KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR=1
+      - KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1
+      - KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR=1
+      - KAFKA_CFG_DEFAULT_REPLICATION_FACTOR=1
       - KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE=true
     configs:
       - source: client_properties
@@ -60,143 +41,28 @@ services:
       start_period: 30s
     networks:
       - net
-  kafka-1:
-    hostname: kafka-1
-    image: 'bitnamilegacy/kafka:4.0.0'
-    ports:
-      - '9092'
-      - '9095:9095'
-      - '9094'
-    environment:
-      - BITNAMI_DEBUG=yes # Enable debug mode
-      # KRaft settings
-      - KAFKA_CFG_NODE_ID=1
-      - KAFKA_CFG_PROCESS_ROLES=broker,controller
-      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=0@kafka-0:9094,1@kafka-1:9094,2@kafka-2:9094
-      - KAFKA_KRAFT_MODE=true
-      - KAFKA_KRAFT_CLUSTER_ID=1d14cbea-6d9e-4e9a-8f62-66f5c8f2b1f1
-      # Listeners
-      - KAFKA_CFG_LISTENERS=INTERNAL://:9092,EXTERNAL://:9095,CONTROLLER://:9094
-      - KAFKA_CFG_ADVERTISED_LISTENERS=INTERNAL://:9092,EXTERNAL://localhost:9095,CONTROLLER://kafka-1:9094
-      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=INTERNAL:SASL_PLAINTEXT,EXTERNAL:SASL_PLAINTEXT,CONTROLLER:PLAINTEXT
-      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
-      - KAFKA_CFG_INTER_BROKER_LISTENER_NAME=INTERNAL
-      - KAFKA_CLIENT_USERS=${KAFKA_CLIENT_USER}
-      - KAFKA_CLIENT_PASSWORDS=${KAFKA_CLIENT_PASSWORD}
-      - KAFKA_CFG_SASL_ENABLED_MECHANISMS=PLAIN,SCRAM-SHA-256,SCRAM-SHA-512
-      - KAFKA_CFG_SASL_MECHANISM_INTER_BROKER_PROTOCOL=SCRAM-SHA-512
-      # Clustering
-      - KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR=3
-      - KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=3
-      - KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR=2
-      # Configuration
-      - KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE=true
-    configs:
-      - source: client_properties
-        target: /opt/bitnami/kafka/config/client.properties
-    healthcheck:
-      test: ["CMD", "kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:9092", "--command-config", "/opt/bitnami/kafka/config/client.properties"]
-      interval: 5s
-      timeout: 30s
-      retries: 10
-      start_period: 30s
-    networks:
-      - net
-  kafka-2:
-    hostname: kafka-2
-    image: 'bitnamilegacy/kafka:4.0.0'
-    ports:
-      - '9092'
-      - '9096:9096'
-      - '9094'
-    environment:
-      - BITNAMI_DEBUG=yes # Enable debug mode
-      # KRaft settings
-      - KAFKA_CFG_NODE_ID=2
-      - KAFKA_CFG_PROCESS_ROLES=broker,controller
-      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=0@kafka-0:9094,1@kafka-1:9094,2@kafka-2:9094
-      - KAFKA_KRAFT_MODE=true
-      - KAFKA_KRAFT_CLUSTER_ID=1d14cbea-6d9e-4e9a-8f62-66f5c8f2b1f1
-      # Listeners
-      - KAFKA_CFG_LISTENERS=INTERNAL://:9092,EXTERNAL://:9096,CONTROLLER://:9094
-      - KAFKA_CFG_ADVERTISED_LISTENERS=INTERNAL://:9092,EXTERNAL://localhost:9096,CONTROLLER://kafka-2:9094
-      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=INTERNAL:SASL_PLAINTEXT,EXTERNAL:SASL_PLAINTEXT,CONTROLLER:PLAINTEXT
-      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
-      - KAFKA_CFG_INTER_BROKER_LISTENER_NAME=INTERNAL
-      - KAFKA_CLIENT_USERS=${KAFKA_CLIENT_USER}
-      - KAFKA_CLIENT_PASSWORDS=${KAFKA_CLIENT_PASSWORD}
-      - KAFKA_CFG_SASL_ENABLED_MECHANISMS=PLAIN,SCRAM-SHA-256,SCRAM-SHA-512
-      - KAFKA_CFG_SASL_MECHANISM_INTER_BROKER_PROTOCOL=SCRAM-SHA-512
-      # Clustering
-      - KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR=3
-      - KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=3
-      - KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR=2
-      # Configuration
-      - KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE=true
-    configs:
-      - source: client_properties
-        target: /opt/bitnami/kafka/config/client.properties
-    healthcheck:
-      test: ["CMD", "kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:9092", "--command-config", "/opt/bitnami/kafka/config/client.properties"]
-      interval: 5s
-      timeout: 30s
-      retries: 10
-      start_period: 30s
-    networks:
-      - net
+  # the ice-frost line on its own (not what ICE Teach shows): only with  docker compose --profile standalone up
   ice-frost:
+    profiles: [standalone]
     hostname: ice-frost
     image: 'ice-frost:latest'
     build:
       context: ice-frost
       dockerfile: Dockerfile
     environment:
-      - KAFKA_BOOTSTRAP_SERVERS=kafka-0:9092,kafka-1:9092,kafka-2:9092
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
       - KAFKA_SECURITY_PROTOCOL=SASL_PLAINTEXT
       - KAFKA_SASL_MECHANISM=SCRAM-SHA-512
       - KAFKA_CLIENT_USER=${KAFKA_CLIENT_USER}
       - KAFKA_CLIENT_PASSWORD=${KAFKA_CLIENT_PASSWORD}
-      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
-      - RABBITMQ_HOST=rabbitmq
-      - RABBITMQ_PORT=30690
-      - RABBITMQ_VIRTUAL_HOST=/rpc
     depends_on:
-      kafka-0:
-        condition: service_healthy
-      kafka-1:
-        condition: service_healthy
-      kafka-2:
-        condition: service_healthy
-      rabbitmq:
+      kafka:
         condition: service_healthy
     networks:
       - net
-  # creates the FrostTwin topics once the brokers are up, then exits (was ice_teach/prepare_kafka.py):
-  # ice_data_conveyor_twin must exist before ICE Teach starts (FrostTwin reads partition 0 by assignment)
-  kafka-init:
-    image: 'bitnamilegacy/kafka:4.0.0'
-    entrypoint: ["/bin/bash", "-c"]
-    command:
-      - |
-        for t in ice_data_conveyor_twin ice_data_qc_image; do
-          kafka-topics.sh --bootstrap-server kafka-0:9092 --command-config /opt/bitnami/kafka/config/client.properties \
-            --create --if-not-exists --topic $$t --partitions 1 --replication-factor 1 || exit 1
-        done
-    configs:
-      - source: client_properties
-        target: /opt/bitnami/kafka/config/client.properties
-    depends_on:
-      kafka-0:
-        condition: service_healthy
-      kafka-1:
-        condition: service_healthy
-      kafka-2:
-        condition: service_healthy
-    restart: "no"
-    networks:
-      - net
-  # Frost gadget line + KafkaBridge (ice-frost-ext): what ICE Teach shows, and the answers to its RPC requests.
+  # Frost gadget line + KafkaBridge (ice-frost-ext): what ICE Teach shows. No RabbitMQ in the students' version:
+  # no RPC (rpc_queues: [] in ice-frost-ext/resources/gadgetmain.yml).
+  # Creates the FrostTwin topics on start (script/wait_unity.py).
   # Waits for ICE Teach (Unity) on Kafka, then runs 20 min; Unity restarted: docker compose restart frost-ext
   frost-ext:
     image: 'frost-ext:latest'
@@ -204,20 +70,13 @@ services:
       context: .
       dockerfile: ice-frost-ext/Dockerfile
     environment:
-      - KAFKA_BOOTSTRAP_SERVERS=kafka-0:9092,kafka-1:9092,kafka-2:9092
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
       - KAFKA_SECURITY_PROTOCOL=SASL_PLAINTEXT
       - KAFKA_SASL_MECHANISM=SCRAM-SHA-512
       - KAFKA_CLIENT_USER=${KAFKA_CLIENT_USER}
       - KAFKA_CLIENT_PASSWORD=${KAFKA_CLIENT_PASSWORD}
-      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
-      - RABBITMQ_HOST=rabbitmq
-      - RABBITMQ_PORT=30690
-      - RABBITMQ_VIRTUAL_HOST=/rpc
     depends_on:
-      kafka-init:
-        condition: service_completed_successfully
-      rabbitmq:
+      kafka:
         condition: service_healthy
     networks:
       - net
