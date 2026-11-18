@@ -66,6 +66,7 @@ services:
   # Waits for ICE Teach (Unity) on Kafka, then runs 20 min; Unity restarted: docker compose restart frost-ext
   frost-ext:
     image: 'frost-ext:latest'
+    init: true   # a real PID 1: stop / restart at once (python and sh ignore SIGTERM)
     build:
       context: .
       dockerfile: ice-frost-ext/Dockerfile
@@ -80,7 +81,24 @@ services:
         condition: service_healthy
     networks:
       - net
-# replaces generate_client_config.sh (no bash needed, e.g. on Windows); needs Docker Compose >= 2.23.1
+  # runs the students' studenti/ascolta.py on the simple topics of the line (one per machine); its prints are
+  # the container's log. Restarted with frost-ext at every ICE Teach start.
+  ascolta:
+    image: 'ascolta:latest'
+    init: true
+    build:
+      context: studenti
+      dockerfile: motore/Dockerfile
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - KAFKA_CLIENT_USER=${KAFKA_CLIENT_USER}
+      - KAFKA_CLIENT_PASSWORD=${KAFKA_CLIENT_PASSWORD}
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - net
+# the Kafka client configuration from the credentials (no bash needed, e.g. on Windows); needs Docker Compose >= 2.23.1
 configs:
   client_properties:
     content: |
