@@ -5,7 +5,7 @@
     python3 utils/kafka_contract.py check <out.jsonl> [-c kafka/contract.json]
     python3 utils/kafka_contract.py self-test
 
-<raw.jsonl>  real line captures (ICE_DIR/kafka-record/record/raw/*.jsonl: topic, value in base64).
+<raw.jsonl>  real line captures (*.jsonl: topic, value in base64).
 <out.jsonl>  messages to check: the same capture format, or {"topic", "value"} with the value as text.
 
 A line protocol message has a shape: topic, measurement, tag keys, field names and types, and the
@@ -23,12 +23,6 @@ import re
 import sys
 
 PER_PATH_TAGS = {"opcua_path"}  # tags whose values are not compared (one per variable)
-
-
-def real_path(node: str) -> str:
-    """Node path -> OPC UA path as the line writes it ("/Warehouse/Status/x" -> "Objects/Warehouse/Status/x")."""
-    node = node.lstrip("/")
-    return node if node.startswith("Objects/") else "Objects/" + node
 
 
 def render(template: dict, path: str) -> dict:
@@ -276,8 +270,6 @@ def self_test():
             "tags": {"category": "state", "datatype": "Integer", "position": "{1}", "segment": "{0}"}}
     paths = {"paths": {"ice_data_conveyor|Objects/C/Segment6/FIFO/item0": render(fifo, "Objects/C/Segment6/FIFO/item0")},
              "patterns": {"ice_data_conveyor|Objects/C/SegmentN/FIFO/itemN": fifo}}
-    assert real_path("/Objects/C/Segment6/FIFO/item0") == "Objects/C/Segment6/FIFO/item0"
-    assert real_path("RBKairos/Pose/x") == "Objects/RBKairos/Pose/x"
     assert contract_line(paths, "ice_data_conveyor", "Objects/C/Segment6/FIFO/item0", 5, 7) == (
         "ice_data_conveyor_fifos",
         "Conveyor,category=state,datatype=Integer,opcua_path=Objects/C/Segment6/FIFO/item0,position=0,segment=6 Pallet=5i 7")
