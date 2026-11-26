@@ -1,0 +1,32 @@
+# LA RICETTA: Kairos A prende i pezzi dal magazzino, li carica sui pallet alla baia di carico e torna al
+# parcheggio (PARCHEGGIO_KAIROS_A di studenti/comanda.py).
+#
+# Ogni riga è un passo. Un passo parte quando sono finiti tutti i passi scritti in "dopo";
+# i passi senza "dopo" partono subito, insieme.
+#
+#   prenota: [9, 7]           il nastro tiene da parte i pallet 9 e 7
+#   cassetto: 8               il magazzino porta fuori il cassetto 8
+#   kairos_a: [missione, ...] il robot fa le missioni, una dopo l'altra
+#   pallet: 9, vai_a: carico  il pallet 9 va alla baia (carico o cella1; senza vai_a: carico);
+#                             il passo finisce quando ci arriva
+#   pezzi: [[9, 1, 10]]       sul pallet 9, al posto 1, ora c'è il pezzo 10
+#                             (pezzi: 10 scheda, 11 coperchio sopra, 12 coperchio sotto)
+#
+# Ogni passo fa lavorare UNA macchina: uno solo tra prenota, cassetto, pallet, kairos_a, kairos_b
+# (pezzi si aggiunge a uno di questi).
+#
+# Dopo una modifica: python3 script/ricetta.py  (scrive i file che legge lo scheduler)
+
+PRENOTA_PALLET:   {prenota: [9, 7]}
+ESTRAI_CASSETTO:  {cassetto: 8}
+VAI_AL_MAGAZZINO: {kairos_a: [gotoWarehouse]}
+PRENDI_PEZZI:     {dopo: [VAI_AL_MAGAZZINO, ESTRAI_CASSETTO],
+                   kairos_a: [pickCovertopFromWarehouse, pickCoverbottomFromWarehouse, pickBoardFromWarehouse]}
+VAI_ALLA_BAIA:    {dopo: [PRENDI_PEZZI], kairos_a: [gotoLoadUnloadBay]}
+P9_ALLA_BAIA:     {dopo: [PRENDI_PEZZI, PRENOTA_PALLET], pallet: 9, vai_a: carico}
+CARICA_SCHEDA:    {dopo: [VAI_ALLA_BAIA, P9_ALLA_BAIA], kairos_a: [placeBoardToPallet], pezzi: [[9, 1, 10]]}
+P9_IN_LINEA:      {dopo: [CARICA_SCHEDA], pallet: 9, vai_a: cella1}     # libera la baia per il pallet 7
+P7_ALLA_BAIA:     {dopo: [CARICA_SCHEDA], pallet: 7, vai_a: carico}
+CARICA_COPERCHI:  {dopo: [P7_ALLA_BAIA], kairos_a: [placeCovertopToPallet, placeCoverbottomToPallet],
+                   pezzi: [[7, 2, 11], [7, 3, 12]]}
+AL_PARCHEGGIO:    {dopo: [CARICA_COPERCHI], kairos_a: [home]}

@@ -1,8 +1,8 @@
-name: "recorder"
+name: "kafka_bridge"
 machine_category: "unknown"
 machine_type: "unknown"
 machine_model: "unknown"
-description: "Records subscribed variables for compare_trace.py"
+description: "Publishes the Frost line on Kafka as the real ICE line (KafkaBridge.lf)"
 root:
   !!FolderNode
   name: "Objects"

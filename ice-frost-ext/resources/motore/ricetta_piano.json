@@ -1,0 +1,210 @@
+{
+  "jobs": [
+    {
+      "id": "ricetta",
+      "name": "ricetta",
+      "priority": 1,
+      "due_date": null,
+      "tasks": [
+        {
+          "id": "0001",
+          "name": "PRENOTA_PALLET",
+          "processing_time": 2,
+          "dependencies": [],
+          "requires": [
+            "conveyor"
+          ],
+          "priority": 1
+        },
+        {
+          "id": "0002",
+          "name": "ESTRAI_CASSETTO",
+          "processing_time": 2,
+          "dependencies": [],
+          "requires": [
+            "warehouse"
+          ],
+          "priority": 1
+        },
+        {
+          "id": "0003",
+          "name": "VAI_AL_MAGAZZINO",
+          "processing_time": 2,
+          "dependencies": [],
+          "requires": [
+            "kairos_a"
+          ],
+          "priority": 1
+        },
+        {
+          "id": "0004",
+          "name": "PRENDI_PEZZI",
+          "processing_time": 2,
+          "dependencies": [
+            "0003",
+            "0002"
+          ],
+          "requires": [
+            "kairos_a"
+          ],
+          "priority": 1
+        },
+        {
+          "id": "0005",
+          "name": "VAI_ALLA_BAIA",
+          "processing_time": 2,
+          "dependencies": [
+            "0004"
+          ],
+          "requires": [
+            "kairos_a"
+          ],
+          "priority": 1
+        },
+        {
+          "id": "0006",
+          "name": "P9_ALLA_BAIA",
+          "processing_time": 2,
+          "dependencies": [
+            "0004",
+            "0001"
+          ],
+          "requires": [
+            "pallet9"
+          ],
+          "priority": 1
+        },
+        {
+          "id": "0007",
+          "name": "CARICA_SCHEDA",
+          "processing_time": 2,
+          "dependencies": [
+            "0005",
+            "0006"
+          ],
+          "requires": [
+            "kairos_a"
+          ],
+          "priority": 1
+        },
+        {
+          "id": "0008",
+          "name": "P9_IN_LINEA",
+          "processing_time": 2,
+          "dependencies": [
+            "0007"
+          ],
+          "requires": [
+            "pallet9"
+          ],
+          "priority": 1
+        },
+        {
+          "id": "0009",
+          "name": "P7_ALLA_BAIA",
+          "processing_time": 2,
+          "dependencies": [
+            "0007"
+          ],
+          "requires": [
+            "pallet7"
+          ],
+          "priority": 1
+        },
+        {
+          "id": "0010",
+          "name": "CARICA_COPERCHI",
+          "processing_time": 2,
+          "dependencies": [
+            "0009"
+          ],
+          "requires": [
+            "kairos_a"
+          ],
+          "priority": 1
+        },
+        {
+          "id": "0011",
+          "name": "AL_PARCHEGGIO",
+          "processing_time": 2,
+          "dependencies": [
+            "0010"
+          ],
+          "requires": [
+            "kairos_a"
+          ],
+          "priority": 1
+        }
+      ]
+    }
+  ],
+  "machines": [
+    {
+      "id": "conveyor",
+      "name": "conveyor",
+      "capabilities": [
+        "conveyor"
+      ]
+    },
+    {
+      "id": "kairos_a",
+      "name": "kairos_a",
+      "capabilities": [
+        "kairos_a"
+      ]
+    },
+    {
+      "id": "pallet7",
+      "name": "pallet7",
+      "capabilities": [
+        "pallet7"
+      ]
+    },
+    {
+      "id": "pallet9",
+      "name": "pallet9",
+      "capabilities": [
+        "pallet9"
+      ]
+    },
+    {
+      "id": "warehouse",
+      "name": "warehouse",
+      "capabilities": [
+        "warehouse"
+      ]
+    }
+  ],
+  "travel_times": {
+    "conveyor": {
+      "kairos_a": 0,
+      "pallet7": 0,
+      "pallet9": 0,
+      "warehouse": 0
+    },
+    "kairos_a": {
+      "conveyor": 0,
+      "pallet7": 0,
+      "pallet9": 0,
+      "warehouse": 0
+    },
+    "pallet7": {
+      "conveyor": 0,
+      "kairos_a": 0,
+      "pallet9": 0,
+      "warehouse": 0
+    },
+    "pallet9": {
+      "conveyor": 0,
+      "kairos_a": 0,
+      "pallet7": 0,
+      "warehouse": 0
+    },
+    "warehouse": {
+      "conveyor": 0,
+      "kairos_a": 0,
+      "pallet7": 0,
+      "pallet9": 0
+    }
+  }
+}

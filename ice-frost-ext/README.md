@@ -1,39 +1,47 @@
 # ice-frost-ext
 
-LF reactors and programs built on the ice-frost models (`../ice-frost`, submodule, imported as is) for
-this stack. ice-frost keeps only the models of the line; demos, recordings, trace comparisons and the
-publishing on Kafka/RabbitMQ live here.
+The production line on the ice-frost models (`../ice-frost`, submodule, imported as is) and its publishing on
+Kafka for ICE Teach. For the students: [LEGGIMI.md](LEGGIMI.md) (Italian, no ICE background assumed).
+
+Two parts. What the students read (commented in Italian):
 
 | File | What |
 |---|---|
-| `src/GadgetMain.lf` | gadget demo on the ice-frost models, with Recorder and KafkaBridge |
-| `src/KafkaBridge.lf` | publishes the line as the real ICE line does (see below); no-op without brokers |
-| `src/bridge/bridge_map.py` | Frost data model paths ↔ real OPC UA paths, contract lines, RPC routing |
-| `src/bridge/bridge_bus.py` | Kafka producer and RabbitMQ RPC queues, on an asyncio thread |
-| `src/bridge/conveyor_twin.py` | pallet motion for FrostTwin, observed from the conveyor model's FIFOs and bays |
-| `src/bridge/kairos_motion.py` | Kairos pose and arm from the missions (`../ros_bridge` formats and recordings) |
-| `src/Recorder.lf` | writes every update of the variables in `resources/recorder_watch.yml` to `frost_events.log` |
-| `resources/gadgetmain.yml` | run configuration: model timings measured on the recorded run, bridge settings |
-| `script/compare_trace.py` | compares `frost_events.log` with a recorded trace (`ICE_DIR/linea_fittizia/eventi.log`) |
-| `script/check_twin.py` | replays the pallet commands of `kafka_bridge.jsonl` and reports overlaps |
-| `test/test_bridge.py` | self-check of the bridge helpers |
+| `src/Linea.lf` | the line: machine instances and the Frost link; Frost loads `resources/linea.yml` by program name |
+| `resources/linea.yml` | run configuration: model timings measured on a recorded run; `studenti/motore/avvia_comanda.py` writes the students' values into the container's copy |
+| `resources/ricetta.yml` | the recipe |
 
-KafkaBridge observes the machines through the Frost link, like Recorder, and publishes:
-- every variable the real line publishes (`../kafka/contract.json`), as the line writes it, on change,
-  plus the current values at start: `python3 utils/kafka_contract.py check ice-frost-ext/kafka_bridge.jsonl`;
-- the RB-Kairos pose and arm as their ROS bridge does (`../ros_bridge`), driven by the Kairos missions;
-- answers to ICE Teach's RabbitMQ RPC requests (reads, writes, methods) on `rpc_queues`;
-- `ice_data_conveyor_twin` (not a line topic): pallet motion for FrostTwin (`../ice_teach`).
-Every published message is also written to `kafka_bridge.jsonl`.
+The engine (`motore`, marked `[motore]` where it shows in the files above):
+
+| File | What |
+|---|---|
+| `src/motore/KafkaBridge.lf` | publishes the line in the same form as the real ICE line (see below); publishes nothing without Kafka |
+| `src/motore/bridge_map.py` | Frost data model paths ↔ OPC UA paths of the line, contract lines |
+| `src/motore/bridge_bus.py` | the Kafka producer, on an asyncio thread |
+| `src/motore/conveyor_twin.py` | pallet motion for ICE Teach's FrostTwin, observed from the conveyor model's FIFOs and bays |
+| `src/motore/semplice.py` | the students' events on the `fabbrica` topic (read by `../studenti/motore/eventi.py`) |
+| `../ros_bridge/ros_bridge.py` | Kairos pose and arm, made up from the missions |
+| `resources/motore/` | `kafka_bridge.yml` (the bridge's empty data model); `ricetta_compiti.yml`, `ricetta_piano.json`: GENERATED from the recipe |
+| `script/ricetta.py` | `resources/ricetta.yml` → `resources/motore/ricetta_*` and the `task_mapping` of `linea.yml` (the Docker build runs it) |
+| `script/wait_unity.py` | run by the container first: creates the FrostTwin topics and the students' `fabbrica`, waits for ICE Teach on Kafka |
+| `test/test_bridge.py` | self-check of the conveyor twin |
+
+KafkaBridge observes the machines through the Frost link and publishes:
+- every variable of `../kafka/contract.json`, in the line's form, on change, plus the current values at start;
+- the RB-Kairos pose and arm (`../ros_bridge`), driven by the Kairos missions;
+- `ice_data_conveyor_twin`: pallet motion for FrostTwin;
+- `fabbrica`: the students' events (`src/motore/semplice.py`).
+
+Machine instance names (`conveyor`, `warehouse`, `kairos_a`, ...) are the keys of `linea.yml`, the Frost message
+targets of the recipe and the `TOPICS` of `bridge_map.py`: rename them everywhere or nowhere. Topic and field
+names come from the real line (`../kafka/contract.json`): ICE Teach reads them, they do not change.
+
+No RabbitMQ in the students' version, so no RPC from ICE Teach (the dev branch has it).
 
 `lf-packages` links to the frost package of the ice-frost submodule. In Docker: `Dockerfile` (build context:
-the repository root), service `frost-ext` of `../docker-compose.yml`. Setup and run from this folder:
+the repository root), service `frost-ext` of `../docker-compose.yml`. Without Docker, from this folder:
 
     python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-    source .venv/bin/activate && lfc src/GadgetMain.lf
-    .venv/bin/python src-gen/GadgetMain/GadgetMain.py                 # offline, fast
-    python3 script/compare_trace.py ~/ICE_DIR/linea_fittizia/eventi.log frost_events.log
-    python3 script/check_twin.py && python3 test/test_bridge.py
-
-With the stack (`source ../.envrc`), `--fast false` publishes in real time; `../ice_teach/demo.sh` does
-that with ICE Teach.
+    source .venv/bin/activate && python script/ricetta.py && lfc src/Linea.lf
+    KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:1 python src-gen/Linea/Linea.py   # offline (no Kafka), fast
+    python test/test_bridge.py && python src/motore/semplice.py && python ../ros_bridge/ros_bridge.py

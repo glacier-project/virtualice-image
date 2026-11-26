@@ -1,0 +1,87 @@
+// [motore] Lingua Franca and Python settings: the files the line needs.
+target Python{
+    fast: True,
+    timeout: 7200 s,   # a safety stop: the recipe ends the run (slowest students' values: about 1.5 h)
+    files: [
+        "../../ice-frost/lf-packages/frost/src/python_lib/frost.py",
+        "../../ice-frost/lf-packages/frost/src/python_lib/l_formatter.py",
+        "../../ice-frost/lf-packages/frost/src/python_lib/time_utils.py",
+        "../../ice-frost/src/python_utils/vertical_warehouse.py",
+        "../../ice-frost/src/MetaConveyor_utils/pallet_distance.py",
+        "../../utils/kafka_contract.py",
+        "../../ros_bridge/ros_bridge.py",
+        "motore/bridge_map.py",
+        "motore/bridge_bus.py",
+        "motore/conveyor_twin.py",
+        "motore/semplice.py"
+    ],
+    logging: error,
+    single-threaded: false,
+}
+
+// =====================================================================================================
+//  LA LINEA DI PRODUZIONE
+//
+//  Questo programma FINGE di essere la fabbrica del laboratorio ICE: ogni macchina vera ha qui un suo
+//  "modello", un pezzo di programma che si comporta come lei (quanto ci mette, cosa risponde).
+//  In fondo al file c'è l'elenco delle macchine. Le macchine si parlano con dei messaggi, attraverso
+//  la "rete" link; il caporeparto (scheduler) dice a ognuna cosa fare, seguendo la ricetta.
+//
+//    la ricetta (l'ordine dei lavori)      resources/ricetta.yml
+//    i tempi di ogni macchina              resources/linea.yml
+//    cosa cambiano i ragazzi               studenti/comanda.py
+//
+//  Le righe marcate [motore] servono a far funzionare tutto: non servono per capire la linea.
+//  The models are those of the ice-frost submodule; KafkaBridge publishes the line for ICE Teach
+//  (nothing without Kafka).  lfc src/Linea.lf && python src-gen/Linea/Linea.py [--fast false]
+// =====================================================================================================
+
+// i modelli delle macchine (cartella ice-frost)
+import CellConveyor from "../../ice-frost/src/CellConveyor.lf"
+import Cell1 from "../../ice-frost/src/Cell1.lf"
+import Cell2 from "../../ice-frost/src/Cell2.lf"
+import Cell4 from "../../ice-frost/src/Cell4.lf"
+import Cell5 from "../../ice-frost/src/Cell5.lf"
+import Kairos from "../../ice-frost/src/Kairos.lf"
+import Etensil from "../../ice-frost/src/Etensil.lf"
+import Warehouse from "../../ice-frost/src/Warehouse.lf"
+import FrostScheduler from <frost/scheduler/FrostScheduler.lf>
+import FrostLink from <frost/FrostLink.lf>
+import KafkaBridge from "motore/KafkaBridge.lf"
+
+// [motore] FrostScheduler and MetaConveyor have no preamble and use these names from the generated program.
+preamble{=
+from frost import *
+from frost_planner.generator.instance_generator import load_instance_from_json
+from frost_planner.executor.static_executor import StaticExecutor
+from frost_planner.solver.dummy_solver import DummySolver
+from frost_planner.core.base import TaskStatus
+from pallet_distance import *
+from pallet_distance import _get_pallet_metric   # import * skips _names
+=}
+
+main reactor{
+    // LE MACCHINE. Il nome tra virgolette è quello delle sezioni di resources/linea.yml.
+    // update_interval: ogni quanto la macchina dice com'è (100 msec = 10 volte al secondo).
+    conveyor = new CellConveyor(name="conveyor", _update_step = 1 msec, update_interval = 100 msec)  // il nastro trasportatore
+    warehouse = new Warehouse(name="warehouse", update_interval = 100 msec)  // il magazzino verticale
+    kairos_a = new Kairos(name="kairos_a", update_interval = 100 msec)       // robot mobile A: porta i pezzi sulla linea
+    kairos_b = new Kairos(name="kairos_b", update_interval = 100 msec)       // robot mobile B: qui resta parcheggiato
+    cell1 = new Cell1(name="cell1", update_interval = 100 msec)              // cella 1: collaudo della scheda
+    cell2 = new Cell2(name="cell2", update_interval = 100 msec)              // cella 2: fresatura e incisione
+    cell4 = new Cell4(name="cell4", update_interval = 100 msec)              // cella 4: robot che monta i pezzi
+    cell5 = new Cell5(name="cell5", update_interval = 100 msec)              // cella 5: controllo qualità
+    etensil = new Etensil(name="etensil", update_interval = 100 msec)        // l'avvitatore
+    scheduler = new FrostScheduler(name="scheduler")                         // il caporeparto: esegue la ricetta
+
+    // [motore] manda tutto quello che succede a ICE Teach (il 3D) e ai ragazzi (studenti/ascolta.py)
+    bridge = new KafkaBridge(name="kafka_bridge", model_path = "resources/motore/kafka_bridge.yml", contract_path = "../kafka/contract.json",
+                             waypoints_path = "../ros_bridge/kairos_waypoints.json", arm_path = "../ros_bridge/kairos_arm_trajectories.json")
+
+    // LA RETE: ogni macchina manda i suoi messaggi a link (11 macchine), link li consegna a chi li deve ricevere
+    link = new FrostLink(name="frost_link", width = 11)
+    conveyor.channel_out, warehouse.channel_out, kairos_a.channel_out, kairos_b.channel_out, cell1.channel_out, cell2.channel_out,
+    cell4.channel_out, cell5.channel_out, etensil.channel_out, scheduler.channel_out, bridge.channel_out -> link.channel_in after 0
+    link.channel_out -> conveyor.channel_in, warehouse.channel_in, kairos_a.channel_in, kairos_b.channel_in, cell1.channel_in, cell2.channel_in,
+    cell4.channel_in, cell5.channel_in, etensil.channel_in, scheduler.channel_in, bridge.channel_in after 0
+}

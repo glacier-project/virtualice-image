@@ -1,16 +1,16 @@
-"""Pallet motion for ICE Teach (FrostTwin, ice_teach/frost_twin) from the ice-frost conveyor model.
+"""Pallet motion for ICE Teach (its FrostTwin scripts) from the ice-frost conveyor model.
 
 The model is observed from outside, through the variables it already publishes (segment FIFOs, bay
 platforms), and every change of a pallet's place becomes one command on ice_data_conveyor_twin:
 
-    {"p": 7, "pts": [[x, y, z] or [x, z], ...], "d": 2.0}            (+ "snap": true into the QC bay)
+    {"p": 7, "pts": [[x, y, z], ...], "d": 2.0}                      (+ "snap": true into the QC bay)
     {"p": 7, "content": [0, 11, 12], "color": "yellow"}              pallet content changed
 
 pallet 7 goes from where it is through the points and reaches the last one in d seconds (d = 0:
 placed there). "snap": FrostTwin photographs the pallet when it stops on the quality control
 platform (bay 4.2, ice_data_qc_image). Content codes as Pallets/PalletN/contentPosition1-3 (0 empty,
 1-3 Duplo 2x2/2x4/2x8, 10 board, 11/12 top/bottom cover, 13 gadget, 14 engraved gadget); the model
-has no colours, "color" comes from the bridge parameter cover_colors (pallet -> colour). The durations are the model's own (segment, interchange, bay times of the same
+has no colours, "color" comes from COVER_COLORS (pallet -> colour). The durations are the model's own (segment, interchange, bay times of the same
 configuration), so the pallet stands still on screen exactly while the model keeps it in place.
 
 Coordinates: pallet-parent local [x, y, z] of the ICE Teach scene, from the constants of its
@@ -41,6 +41,7 @@ CROSSING = {"L": "LD", "D": "LD", "I": "IC", "C": "IC", "H": "HB", "B": "HB", "E
 BAY_SWITCH = {"Bay1_1": "M", "Bay2": "L", "Bay3": "I", "Bay4": "H", "LoadUnloadZone": "F"}
 SHIFT_S = 2.5  # a queue step (0.2-0.25 m): slower than a pallet leaving the gate, so it never closes in
 LU = "LoadUnloadZone"
+COVER_COLORS = {7: "yellow", 8: "red"}  # pallet -> colour FrostTwin draws for its covers (the model has none)
 QC = "Bay4_2"  # quality control platform (cell 5 camera), destination 34
 
 
@@ -85,7 +86,7 @@ def leave_path(platform):
 
 
 class Timings:
-    """Model times [s] from the run configuration (gadgetmain.yml), ice-frost defaults otherwise."""
+    """Model times [s] from the run configuration (linea.yml), ice-frost defaults otherwise."""
 
     def __init__(self, config: dict):
         belt = ((config.get("reactors") or {}).get("conveyor") or {}).get("reactors", {}).get("conveyor_belt", {}).get("reactors") or {}
@@ -99,7 +100,6 @@ class Timings:
         self.segment = {n: par(f"Segment_{n}", "segment_time", 2000) for n in SLOTS}
         self.interchange = {i: par(i, "interchange_time", 7000) for i in INTERCHANGE}
         self.single_in = {b: par(b, "incoming_time", 2000) for b in ("Bay1_1", LU)}
-        self.single_out = {b: par(b, "outgoing_time", 2000) for b in ("Bay1_1", LU)}
         self.lu_to_f = 1.5  # conveyor.lf: LUBay.to_belt -> F.from_bay after 1500 msec
         self.bay_step = 1.5  # seen when the platform is reached (the model has no start event)
         self.bay_entry = 2.0  # the model hands the pallet to platform 1 at once
@@ -112,8 +112,8 @@ CONTENT_RE = re.compile(r"Pallets/Pallet(\d+)/contentPosition([123])$")
 
 
 class ConveyorTwin:
-    """feed() the conveyor variable updates as they come, tick() once per model update batch;
-    commands collect in `out` (JSON strings)."""
+    """feed() the conveyor variable updates as they come, tick() often (KafkaBridge: every 20 ms): it returns the
+    commands (JSON strings) collected since the last tick."""
 
     # a pallet out of every FIFO and bay for longer than this is crossing; the model sends a release and
     # the arrival elsewhere in the same update (every 100 ms), so just over one update

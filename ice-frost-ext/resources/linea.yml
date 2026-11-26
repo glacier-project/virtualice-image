@@ -1,0 +1,136 @@
+# LE MACCHINE DELLA LINEA E I LORO TEMPI
+#
+# Una sezione per macchina: il nome (conveyor, warehouse, kairos_a...) è quello di src/Linea.lf.
+# I tempi sono misurati sulla linea vera del laboratorio ICE:
+#   - durations:  secondi che dura ogni lavoro (una lista: un valore per ogni volta che il lavoro si ripete)
+#   - nastro:     millisecondi (1 secondo = 1000 ms)
+# I valori di studenti/comanda.py (velocità, durate, parcheggi) vengono applicati a una COPIA di questo
+# file a ogni avvio (studenti/motore/avvia_comanda.py): questo resta sempre com'è.
+# Run configuration of src/Linea.lf (Frost loads resources/<program name>.yml); logging_level per reactor.
+time_precision: MSECS
+logging_level: ERROR
+reactors:
+  frost_link:   # [motore] la "rete" che collega le macchine tra loro
+    parameters: {data_model_path: "../ice-frost/resources/data_model/frost_link.yml"}
+
+  # IL NASTRO TRASPORTATORE: porta i pallet (i vassoi dei pezzi) tra le macchine.
+  # 8 tratti (Segment_1..8, tempo per percorrerne uno in ms) e le baie, dove un pallet esce dal nastro per
+  # essere lavorato. initial_pallets: dove sono i pallet all'inizio, [tratto, numero del pallet].
+  conveyor:
+    parameters:
+      data_model_path: "../ice-frost/resources/data_model/conveyor.yml"
+      conveyor_graph: "../ice-frost/resources/conveyor_graph/conveyor_graph.gml"
+      pallet_metric: "DISTANCE"
+    reactors:
+      conveyor_belt:
+        reactors:
+          controller:
+            parameters:
+              initial_pallets: [[Segment_1, 4], [Segment_2, 7], [Segment_2, 6], [Segment_3, 9], [Segment_6, 10], [Segment_6, 5],
+                                [Segment_7, 8], [Segment_7, 2], [Segment_8, 3], [Segment_8, 1]]
+          Segment_1: {parameters: {segment_time: 12700}}
+          Segment_2: {parameters: {segment_time: 20200}}
+          Segment_3: {parameters: {segment_time: 13250}}
+          Segment_4: {parameters: {segment_time: 8691}}
+          Segment_5: {parameters: {segment_time: 6900}}
+          Segment_6: {parameters: {segment_time: 14500}}
+          Segment_7: {parameters: {segment_time: 20200}}
+          Segment_8: {parameters: {segment_time: 12700}}
+          HB: {parameters: {interchange_time: 4800}}
+          Bay2:
+            reactors:
+              "1": {parameters: {forward_time: 2077, backward_time: 1272}}
+              "2": {parameters: {forward_time: 4857, backward_time: 1766}}
+              "3": {parameters: {forward_time: 2000, backward_time: 4413}}
+          Bay3:
+            reactors:
+              "1": {parameters: {forward_time: 3779, backward_time: 2833}}
+              "2": {parameters: {forward_time: 2173, backward_time: 3925}}
+              "3": {parameters: {forward_time: 2000, backward_time: 2061}}
+          Bay4:
+            reactors:
+              "1": {parameters: {forward_time: 2603, backward_time: 1585}}
+              "2": {parameters: {forward_time: 4292, backward_time: 2809}}
+              "3": {parameters: {forward_time: 2000, backward_time: 3492}}
+
+  # IL CAPOREPARTO: esegue la ricetta (resources/ricetta.yml), un passo dopo l'altro.
+  # [motore] i due file sotto li scrive script/ricetta.py dalla ricetta: non modificarli a mano.
+  scheduler:
+    logging_level: WARNING
+    parameters:
+      data_model_path: "resources/motore/ricetta_compiti.yml"
+      scheduling_instance: "resources/motore/ricetta_piano.json"
+      task_mapping:   # written by script/ricetta.py
+        PRENOTA_PALLET: /Scheduler/PRENOTA_PALLET
+        ESTRAI_CASSETTO: /Scheduler/ESTRAI_CASSETTO
+        VAI_AL_MAGAZZINO: /Scheduler/VAI_AL_MAGAZZINO
+        PRENDI_PEZZI: /Scheduler/PRENDI_PEZZI
+        VAI_ALLA_BAIA: /Scheduler/VAI_ALLA_BAIA
+        P9_ALLA_BAIA: /Scheduler/P9_ALLA_BAIA
+        CARICA_SCHEDA: /Scheduler/CARICA_SCHEDA
+        P9_IN_LINEA: /Scheduler/P9_IN_LINEA
+        P7_ALLA_BAIA: /Scheduler/P7_ALLA_BAIA
+        CARICA_COPERCHI: /Scheduler/CARICA_COPERCHI
+        AL_PARCHEGGIO: /Scheduler/AL_PARCHEGGIO
+
+  # IL MAGAZZINO VERTICALE: un armadio di cassetti; porta il cassetto chiesto alla baia, dove il robot lo prende.
+  warehouse:
+    parameters: {data_model_path: "../ice-frost/resources/data_model/warehouse.yml"}
+
+  # I ROBOT MOBILI RB-KAIROS: un carrello con un braccio robotico. Fanno "missioni" (vai al magazzino,
+  # prendi un pezzo, posalo sul pallet...). Nella ricetta lavora kairos_a; kairos_b resta parcheggiato.
+  kairos_a:
+    parameters:
+      data_model_path: "../ice-frost/resources/data_model/rbkairos.yml"
+      durations:
+        gotoWarehouse: 22.2
+        pickCovertopFromWarehouse: 41.7
+        pickCoverbottomFromWarehouse: 34.0
+        pickBoardFromWarehouse: 21.5
+        gotoLoadUnloadBay: 23.2
+        placeBoardToPallet: 17.6
+        placeCovertopToPallet: 44.3
+        placeCoverbottomToPallet: 41.0
+        home: 17.5
+
+  kairos_b:
+    parameters:
+      data_model_path: "../ice-frost/resources/data_model/rbkairos.yml"
+      durations:
+        gotoCell5Bay: 34.3
+        pickCovertopFromPallet: 40.3
+        pickCoverbottomFromPallet: 36.8
+        gotoTrashBin: 36.9
+        dropCoversToTrashBin: 44.8
+        home: 14.2
+
+  # LE CELLE: nella linea vera lavorano il prodotto finito (una scheda elettronica chiusa tra due coperchi).
+  # La ricetta di questa versione non le usa: restano accese e ferme.
+  cell1:   # collaudo della scheda elettronica
+    parameters:
+      data_model_path: "../ice-frost/resources/data_model/cell1.yml"
+      durations: {BoardIn: 4.0, StartTest: 63.8, BoardOut: 3.8}   # StartTest: TestingBoard sulla linea vera
+
+  cell2:   # fresatura e incisione
+    parameters:
+      data_model_path: "../ice-frost/resources/data_model/cell2.yml"
+      durations: {engraveText: 131.1, demo_gadget_post: 8.3}
+
+  cell4:   # cella robotica: monta i pezzi
+    parameters:
+      data_model_path: "../ice-frost/resources/data_model/cell4.yml"
+      durations: {pick_from_pallet: 17.5, submit_operation: [42.3, 26.8, 48.0, 13.8]}
+
+  cell5:   # controllo qualità con una telecamera
+    parameters:
+      data_model_path: "../ice-frost/resources/data_model/cell5.yml"
+      path: "../ice-frost/src/fmu/QualityCell.fmu"
+      step_size: 1.0
+
+  etensil:   # l'avvitatore elettrico
+    parameters:
+      data_model_path: "../ice-frost/resources/data_model/etensil.yml"
+      default_duration: 2.6
+
+  kafka_bridge:   # [motore] manda la linea a ICE Teach (src/motore/KafkaBridge.lf)
+    logging_level: WARNING

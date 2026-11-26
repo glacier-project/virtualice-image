@@ -1,16 +1,13 @@
-"""Self-check of the KafkaBridge helpers (src/bridge). From ice-frost-ext:  python3 test/test_bridge.py"""
+"""Self-check of the conveyor twin (src/motore/conveyor_twin.py). From ice-frost-ext:  python3 test/test_bridge.py"""
 
 import json
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, "..", "src", "bridge"), os.path.join(HERE, "..", "..", "ros_bridge"),
-                os.path.join(HERE, "..", "..", "utils")]
+sys.path[:0] = [os.path.join(HERE, "..", "src", "motore")]
 
 import conveyor_twin as ct  # noqa: E402
-import ros_bridge  # noqa: E402
-from kairos_motion import KairosMotion  # noqa: E402
 
 FIFO = "Objects/ConveyorHMI/ConveyorObjects/Segments/Segment{}/FIFO/item{}"
 BAY = "Objects/ConveyorHMI/ConveyorObjects/Bayes/Bay{}/PalletPosition{}/palletNum"
@@ -86,23 +83,6 @@ def test_conveyor_twin():
     assert ct.BAY["Bay1_1"][-1][2] == 8.4434 and ct.BAY["Bay2_1"][-1][2] == 8.2939  # DrivePallet.MoveInBay
 
 
-def test_kairos_mission():
-    ros_bridge.OUTBOX.clear()
-    k = KairosMotion("a", {"initial": [0, 0, 0], "go": [2, 0, 0]}, {"go": [10, 20]}, 5.0,
-                     {"rest": [0.0] * 6, "missions": {}})
-    k.tick(0.0, 0)
-    assert ros_bridge.OUTBOX[0][0] == "ice_data_rbkairos_a_pose"
-    k.feed("Control_Busy", True, 1.0)  # busy before the name, in the same update
-    k.feed("Ongoing_Mission_Name", "go", 1.0)
-    k.tick(6.0, 0)
-    assert abs(k.pose[0] - 1.0) < 1e-9, k.pose  # half way through the 10 s of the first occurrence
-    k.feed("Control_Busy", False, 11.0)
-    assert k.pose == [2, 0, 0]
-    k.feed("Control_Busy", True, 12.0)
-    k.tick(12.0, 0)
-    assert k.move[3] == 20  # second occurrence
-
-
 def test_content_and_qc_snap():
     twin = ct.ConveyorTwin(ct.Timings({}), {7: "yellow"})
     twin.feed("Objects/ConveyorHMI/ConveyorObjects/Pallets/Pallet7/contentPosition2", 11)
@@ -120,5 +100,4 @@ def test_content_and_qc_snap():
 if __name__ == "__main__":
     test_conveyor_twin()
     test_content_and_qc_snap()
-    test_kairos_mission()
     print("BRIDGE OK")

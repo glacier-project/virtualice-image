@@ -1,0 +1,121 @@
+target Python
+
+import FrostReactor from <frost/FrostReactor.lf>
+
+preamble{=
+import json
+import bridge_bus
+import bridge_map
+import conveyor_twin
+import ros_bridge
+import semplice
+import logging
+from machine_data_model.protocols.frost_v1.frost_header import MsgType, MsgNamespace, VariableMsgName
+=}
+
+/**
+ * [motore] Shows the Frost line to ICE Teach on Kafka as if it were the real ICE line. It only watches the machines:
+ *   1. at start, it subscribes to (and reads) every machine variable the real line publishes (kafka/contract.json);
+ *   2. when one changes, it publishes it as the real line would, and passes it to the conveyor twin and the Kairos;
+ *   3. every 20 ms, it publishes the pallet movements for ICE Teach (conveyor_twin.py) and the Kairos pose and
+ *      arm (ros_bridge/).
+ * Everything also goes, simplified, to the students' topic "fabbrica" (semplice.py). Without Kafka it publishes
+ * nothing. It must never stop the line: an exception in a reaction is fatal in LF, so each one is logged instead.
+ */
+reactor KafkaBridge(model_path = "", contract_path = "", waypoints_path = "", arm_path = "") extends FrostReactor {
+    // a Frost node needs a data model (here an empty one); the LF parameter cannot be called _data_model_path
+    state model_set = {= setattr(self, "data_model_path", self.model_path) =}
+    state bus                 # the Kafka producer
+    state lines               # machine variable -> message of the real line
+    state twin                # pallet movements
+    state kairos              # Frost machine -> ros_bridge.Kairos
+    state last = {= {} =}     # (machine, variable) -> value last published
+    logical action subscribe
+    timer tick(0, 20 msec)
+
+    method seconds(){= return lf.time.logical_elapsed() / 1e9 =}                # since the line started
+    method timestamp(){= return lf.time.start() + lf.time.logical_elapsed() =}  # ns since 1970, as in the line's messages
+
+    method publish(topic, value){=
+        self.bus.publish(topic, value)
+        simple = semplice.evento(topic, value, self.seconds())
+        if simple:
+            self.bus.publish(*simple)
+    =}
+
+    reaction(startup) -> subscribe{=
+        conf = FROST_CONFIG["reactors"]
+        self.lines = bridge_map.LineMap({m: conf[m]["parameters"]["data_model_path"] for m in bridge_map.TOPICS},
+                                        json.load(open(self.contract_path)))
+        self.twin = conveyor_twin.ConveyorTwin(conveyor_twin.Timings(FROST_CONFIG), conveyor_twin.COVER_COLORS)
+        waypoints, arm = json.load(open(self.waypoints_path)), json.load(open(self.arm_path))
+        paths = waypoints.get("percorsi", {})   # the students' paths (studenti/comanda.py, posizione)
+        self.kairos = {m: ros_bridge.Kairos(robot, waypoints[m], arm[m], conf[m]["parameters"]["durations"], paths.get(m))
+                       for m, robot in (("kairos_a", "a"), ("kairos_b", "b"))}
+        self.bus = bridge_bus.Bus()
+        self.logger.warning("Kafka bridge: %d variables, Kafka %s", sum(map(len, self.lines.published.values())),
+                            "on" if self.bus.start() else "off")
+        subscribe.schedule(0)
+    =}
+
+    // 1. at start, once the link is up
+    reaction(subscribe) -> channel_out, subscribe{=
+        if not self.connected:
+            subscribe.schedule(self.update_step)
+            return
+        b, msgs = self.message_builder, []
+        for machine, paths in self.lines.published.items():
+            for path in paths:
+                msgs += [b.build_subscribe_variable_message(target=machine, node=path),
+                         b.build_read_variable_message(target=machine, node=path)]
+        self._set_output_port(msgs, channel_out)
+    =}
+
+    // 2. a variable changed (UPDATE) or its value read at start arrived (READ)
+    reaction(message_filter.responses){=
+        for _, msg in message_filter.responses.value:
+            h = msg.header
+            if h.namespace == MsgNamespace.VARIABLE and h.type != MsgType.ERROR and h.msg_name in (VariableMsgName.UPDATE, VariableMsgName.READ):
+                try:
+                    self.changed(msg.sender, msg.payload.node.strip("/"), msg.payload.value)
+                except Exception:
+                    logging.getLogger("kafka_bridge").exception("%s %s = %.200r skipped", msg.sender, msg.payload.node, msg.payload.value)
+    =}
+
+    method changed(machine, path, value){=
+        line = self.lines.line(machine, path, value, self.timestamp())
+        if (machine, path) in self.last and self.last[(machine, path)] == value:
+            # the real line publishes changes only; the students still get every mission result
+            simple = semplice.evento(*line, self.seconds(), ripetuto=True) if line else None
+            if simple:
+                self.bus.publish(*simple)
+            return
+        self.last[(machine, path)] = value
+        if line:
+            self.publish(*line)
+        if machine == "conveyor":
+            self.twin.feed(path, value)
+        if machine in self.kairos:
+            self.kairos[machine].feed(path.rsplit("/", 1)[-1], value, self.seconds())
+    =}
+
+    // 3. every 20 ms
+    reaction(tick){=
+        try:
+            now, ts = self.seconds(), self.timestamp()
+            for command in self.twin.tick(now):
+                self.publish("ice_data_conveyor_twin", command)
+            for robot in self.kairos.values():
+                for line in robot.tick(now, ts):
+                    self.publish(*line)
+        except Exception:
+            logging.getLogger("kafka_bridge").exception("tick skipped")
+    =}
+
+    reaction(shutdown){=
+        try:
+            self.bus.stop()
+        except Exception:
+            logging.getLogger("kafka_bridge").exception("Kafka bridge: stop")
+    =}
+}

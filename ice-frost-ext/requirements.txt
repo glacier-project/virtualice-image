@@ -1,6 +1,12 @@
-# the ice-frost models, plus the brokers of KafkaBridge.lf
--r ../ice-frost/requirements.txt
-aiokafka>=0.12
-aio-pika>=9.5
-PyYAML
-networkx  # ice-frost src/MetaConveyor_utils/pallet_distance.py, not in its requirements
+# Everything frost-ext needs, here (the ice-frost submodule is used as it is upstream): the direct dependencies
+# at fixed versions, theirs float.
+# The ice-frost models: ice-frost/requirements.txt, with the git dependencies at the commits of dev / develop on
+# 2026-11-18
+machine-data-model @ git+https://github.com/glacier-project/machine-data-model.git@d9f2c59701502fefb5d9d0d45052c99b992a4451
+frost-planner @ git+https://github.com/glacier-project/frost-planner.git@e1b979a9267849c460907bf5bcb4f2f160238bcd
+typing_extensions==4.14.1
+fmpy==0.3.32
+# the Kafka bridge (KafkaBridge.lf)
+aiokafka==0.15.0
+PyYAML==6.0.3
+networkx==3.7  # ice-frost src/MetaConveyor_utils/pallet_distance.py, not in its requirements
