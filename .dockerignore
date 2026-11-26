@@ -1,3 +1,8 @@
+# not in the frost-ext image (build context: the repository root): secrets, local builds, captures
+.env
+.envrc
+kafka/client.properties
+.claude
 **/.git
 **/.venv
 **/__pycache__
@@ -6,7 +11,3 @@
 **/*.jsonl
 ice-frost-ext/bin
 ice-frost-ext/include
-ice_teach
-ice_player
-recordings
-kafka_*

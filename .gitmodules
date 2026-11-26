@@ -1,4 +1,4 @@
 [submodule "ice-frost"]
 	path = ice-frost
-	url = https://github.com/esd-univr/ice-frost.git
-	branch = main
+	url = https://github.com/glacier-project/ice-frost.git
+	branch = dev

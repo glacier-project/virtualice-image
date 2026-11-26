@@ -1,10 +1,11 @@
-kafka/client.properties
+# local files: old .env and client configs
 .env
 .envrc
-recordings/*
-kafka_*/
+kafka/client.properties
+# Python and Lingua Franca build output (lfc src/Linea.lf)
+__pycache__/
+.venv/
+*.log
 ice-frost-ext/bin/
 ice-frost-ext/include/
 ice-frost-ext/src-gen/
-__pycache__/
-ice-frost-ext/frost_events.log
