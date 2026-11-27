@@ -8,6 +8,9 @@ x-kafka-client: &kafka-client   # the only Kafka user: fixed, the one ICE Teach 
 x-hardening: &hardening   # no Linux capabilities, no setuid: every container runs as a plain user
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
+  logging:   # capped: a student's print in an endless loop must not fill the disk
+    driver: json-file
+    options: {max-size: 10m, max-file: "3"}
 
 services:
   kafka:
@@ -34,18 +37,18 @@ services:
       interval: 5s
       retries: 30
 
-  frost-ext:   # the Frost line and its bridge to Kafka; applies studenti/fabbrica.py
+  frost-ext:   # the Frost line and its bridge to Kafka; applies studenti/comanda.py
     build: {context: ., dockerfile: ice-frost-ext/Dockerfile}
     <<: *hardening
     init: true
-    mem_limit: 1g      # the students' fabbrica.py runs here: a runaway list or fork stays in this container
+    mem_limit: 1g      # the students' comanda.py runs here: a runaway list or fork stays in this container
     pids_limit: 256
     volumes: ["./studenti:/app/studenti:ro"]   # the students' files: an edit counts without a rebuild
     environment: *kafka-client
     depends_on: {kafka: {condition: service_healthy}}
 
   ascolta:     # runs studenti/ascolta.py on the events of the line
-    build: {context: studenti, dockerfile: motore/Dockerfile}
+    build: {context: motore_studenti}
     <<: *hardening
     read_only: true   # it only reads Kafka and prints
     init: true
