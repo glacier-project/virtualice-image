@@ -41,7 +41,9 @@ FROM python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c9
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PATH=/venv/bin:$PATH
 COPY --from=build /venv /venv
 COPY --from=build /app /app
-# pristine run configuration, scheduler files (normal recipe) and Kairos poses: studenti/motore/avvia_comanda.py
+# the students' engine: checks and applies their files at every start (after the line: editing it never recompiles)
+COPY motore_studenti /app/motore_studenti
+# pristine run configuration, scheduler files (normal recipe) and Kairos poses: motore_studenti/avvia_comanda.py
 # starts from these at every start. Not root: the user "app" can write only the four files avvia_comanda.py
 # writes; the code stays root's, read only.
 ARG WRITTEN="/app/ice-frost-ext/resources/linea.yml /app/ice-frost-ext/resources/motore/ricetta_compiti.yml \
@@ -56,4 +58,4 @@ WORKDIR /app/ice-frost-ext
 # Teach (Unity) on Kafka, then runs the line in real time until the recipe is done (at most 2 h, the Linea.lf
 # timeout). Then the container stays up (wait: --guarda never ends), so saves are still checked for the rest of
 # the lesson.
-CMD ["sh", "-c", "python /app/studenti/motore/avvia_comanda.py; python /app/studenti/motore/avvia_comanda.py --guarda & python script/wait_unity.py && python src-gen/Linea/Linea.py --fast false; echo 'la produzione è finita: per ripartire chiudi e riapri ICE Teach'; wait"]
+CMD ["sh", "-c", "python /app/motore_studenti/avvia_comanda.py; python /app/motore_studenti/avvia_comanda.py --guarda & python script/wait_unity.py && python src-gen/Linea/Linea.py --fast false; echo 'la produzione è finita: per ripartire chiudi e riapri ICE Teach'; wait"]

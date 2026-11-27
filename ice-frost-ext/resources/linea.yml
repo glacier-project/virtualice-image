@@ -6,7 +6,7 @@
 #   - nastro:     millisecondi (1 secondo = 1000 ms)
 # I valori di studenti/comanda.py (velocità, durate, parcheggi, pallet iniziali) e la ricetta di
 # studenti/ricetta.yml vengono applicati a una COPIA di questo file a ogni avvio
-# (studenti/motore/avvia_comanda.py): questo resta sempre com'è.
+# (motore_studenti/avvia_comanda.py): questo resta sempre com'è.
 # Run configuration of src/Linea.lf (Frost loads resources/<program name>.yml); logging_level per reactor.
 time_precision: MSECS
 logging_level: ERROR
@@ -62,7 +62,6 @@ reactors:
       data_model_path: "resources/motore/ricetta_compiti.yml"
       scheduling_instance: "resources/motore/ricetta_piano.json"
       task_mapping:   # written by script/ricetta.py
-        PRENOTA_PALLET: /Scheduler/PRENOTA_PALLET
         ESTRAI_CASSETTO: /Scheduler/ESTRAI_CASSETTO
         VAI_AL_MAGAZZINO: /Scheduler/VAI_AL_MAGAZZINO
         PRENDI_PEZZI: /Scheduler/PRENDI_PEZZI

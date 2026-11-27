@@ -5,7 +5,7 @@
   resources/motore/ricetta_piano.json    which steps wait for which, and the machine each step occupies
   resources/linea.yml, task_mapping      step name -> its entry in ricetta_compiti.yml
 
-It translates only: the recipe must be checked first, by studenti/motore/controlla_ricetta.py (the students'
+It translates only: the recipe must be checked first, by motore_studenti/controlla_ricetta.py (the students'
 copy at every start, through avvia_comanda.py; the normal one by its self-check). The Docker build runs this on
 the normal recipe:
 
@@ -25,7 +25,6 @@ MOTORE = HERE / "resources" / "motore"
 # The conveyor's command methods and variables (ice-frost conveyor data model)
 CONVEYOR = "/Objects/ConveyorHMI/ConveyorDataExchange"
 CONVEYOR_COMMAND = CONVEYOR + "/Commands/ConveyorCommandsPointer/"
-RESERVATION_ID = 2   # reservePallet's second argument, as on the recorded run
 
 # vai_a: bay name -> (conveyor destination: bay * 8 + platform, the variable that holds the pallet once there).
 # One platform per bay: two pallets never queue inside the same bay.
@@ -51,11 +50,7 @@ def wait_until(machine, variable, value):
 
 def translate(step):
     """(the machine the step occupies, its calls in order)."""
-    if "prenota" in step:
-        machine = "conveyor"
-        calls = [call("conveyor", CONVEYOR_COMMAND + "reservePallet", pallet, RESERVATION_ID)
-                 for pallet in step["prenota"]]
-    elif "cassetto" in step:
+    if "cassetto" in step:
         machine = "warehouse"
         calls = [call("warehouse", "/Warehouse/SocketLink/extractTray", step["cassetto"])]
     elif "rimetti_cassetto" in step:

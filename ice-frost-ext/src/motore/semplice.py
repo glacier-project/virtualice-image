@@ -1,7 +1,7 @@
 """The students' topic: the line's messages (real-line form, what ICE Teach reads) turned into short JSON
 events on ONE Kafka topic, "fabbrica" (one partition: all the events in the order they happen, so a run can be
 read again from its start), e.g. {"secondi": 412.5, "macchina": "cella1", "cosa": "occupato", "valore": true}.
-Published by KafkaBridge next to the real-line topics; read by studenti/motore/eventi.py.
+Published by KafkaBridge next to the real-line topics; read by motore_studenti/fabbrica.py.
 
     python3 ice-frost-ext/src/motore/semplice.py      # self-check
 """

@@ -10,7 +10,7 @@ the motion recorded for it. Used by `../ice-frost-ext/src/motore/KafkaBridge.lf`
 | File | What |
 |---|---|
 | `ros_bridge.py` | `Kairos`: `feed()` the mission variables, `tick()` returns the Kafka messages |
-| `kairos_waypoints.json` | pose [x, y, heading] at the end of each mission (`initial`: at start); in the container `percorsi` too: the students' paths, written by `studenti/motore/avvia_comanda.py` |
+| `kairos_waypoints.json` | pose [x, y, heading] at the end of each mission (`initial`: at start); in the container `percorsi` too: the students' paths, written by `motore_studenti/avvia_comanda.py` |
 | `kairos_arm_trajectories.json` | recorded arm motion per robot and mission |
 
     python3 ros_bridge/ros_bridge.py        # self-check
