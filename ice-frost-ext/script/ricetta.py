@@ -1,157 +1,42 @@
 #!/usr/bin/env python3
-"""Turns the recipe (resources/ricetta.yml, short and readable) into the three files the scheduler reads:
+"""Turns the recipe (studenti/ricetta.yml, short and readable) into the three files the scheduler reads:
 
   resources/motore/ricetta_compiti.yml   what each step does: its calls to the machines, in order
   resources/motore/ricetta_piano.json    which steps wait for which, and the machine each step occupies
   resources/linea.yml, task_mapping      step name -> its entry in ricetta_compiti.yml
 
-Run it after editing the recipe (the Docker build runs it too):
+It translates only: the recipe must be checked first, by studenti/motore/controlla_ricetta.py (the students'
+copy at every start, through avvia_comanda.py; the normal one by its self-check). The Docker build runs this on
+the normal recipe:
 
-    python3 script/ricetta.py
+    python3 script/ricetta.py [ricetta.yml]      # default ../studenti/ricetta.yml
 """
-import graphlib
 import json
 import sys
 from pathlib import Path
 
 import yaml
 
-RESOURCES = Path(__file__).resolve().parents[1] / "resources"
-RECIPE = RESOURCES / "ricetta.yml"
-LINE_CONFIG = RESOURCES / "linea.yml"
-OUT_STEPS = RESOURCES / "motore" / "ricetta_compiti.yml"
-OUT_PLAN = RESOURCES / "motore" / "ricetta_piano.json"
+HERE = Path(__file__).resolve().parents[1]
+RECIPE = HERE.parent / "studenti" / "ricetta.yml"
+LINE_CONFIG = HERE / "resources" / "linea.yml"
+MOTORE = HERE / "resources" / "motore"
 
 # The conveyor's command methods and variables (ice-frost conveyor data model)
 CONVEYOR = "/Objects/ConveyorHMI/ConveyorDataExchange"
 CONVEYOR_COMMAND = CONVEYOR + "/Commands/ConveyorCommandsPointer/"
 RESERVATION_ID = 2   # reservePallet's second argument, as on the recorded run
 
-# vai_a: bay name -> (conveyor destination number, the variable that holds the pallet once it is there)
+# vai_a: bay name -> (conveyor destination: bay * 8 + platform, the variable that holds the pallet once there).
+# One platform per bay: two pallets never queue inside the same bay.
 BAYS = {
-    "carico": (40, CONVEYOR + "/Destinations/destination_palletid_5"),
-    "cella1": (9, CONVEYOR + "/Destinations/destination_palletid_1_1"),
+    "carico": (40, CONVEYOR + "/Destinations/destination_palletid_5"),        # load/unload: Kairos A loads here
+    "cella1": (9, CONVEYOR + "/Destinations/destination_palletid_1_1"),       # board test
+    "cella2": (17, CONVEYOR + "/Destinations/destination_palletid_2_1"),      # milling
+    "cella4": (25, CONVEYOR + "/Destinations/destination_palletid_3_1"),      # assembly
+    "controllo": (34, CONVEYOR + "/Destinations/destination_palletid_4_2"),   # cell 5: ICE Teach takes a photo
 }
 
-# The keys a step may have. Exactly one of OCCUPIES: the scheduler gives each step one machine.
-OCCUPIES = ("prenota", "cassetto", "pallet", "kairos_a", "kairos_b")
-KEYS = set(OCCUPIES) | {"dopo", "vai_a", "pezzi"}
-
-
-# --- reading ---------------------------------------------------------------------------------------------------
-
-class RecipeLoader(yaml.SafeLoader):
-    """Plain YAML keeps only the last of two steps with the same name, silently: here it is an error."""
-
-    def construct_mapping(self, node, deep=False):
-        names = [self.construct_object(key, deep=deep) for key, _ in node.value]
-        twice = sorted({str(n) for n in names if names.count(n) > 1})
-        if twice:
-            raise yaml.constructor.ConstructorError(None, None, f"written twice: {twice}", node.start_mark)
-        return super().construct_mapping(node, deep)
-
-
-def read_recipe():
-    try:
-        with open(RECIPE) as f:
-            recipe = yaml.load(f, Loader=RecipeLoader)
-    except yaml.YAMLError as e:
-        sys.exit(f"ricetta.yml: {' '.join(str(e).split())}")
-    if not isinstance(recipe, dict) or not recipe:
-        sys.exit("ricetta.yml: no steps (one per line: STEP_NAME: {key: value, ...})")
-    return recipe
-
-
-def read_line():
-    """(pallet numbers, {robot: its mission names}) from linea.yml: what a recipe may use."""
-    machines = yaml.safe_load(LINE_CONFIG.read_text())["reactors"]
-    belt = machines["conveyor"]["reactors"]["conveyor_belt"]["reactors"]
-    pallets = {number for _segment, number in belt["controller"]["parameters"]["initial_pallets"]}
-    missions = {robot: set(machines[robot]["parameters"]["durations"]) for robot in ("kairos_a", "kairos_b")}
-    return pallets, missions
-
-
-# --- checking --------------------------------------------------------------------------------------------------
-
-def is_int(x):
-    return isinstance(x, int) and not isinstance(x, bool)   # True is an int for Python
-
-
-def is_list_of(x, check):
-    return isinstance(x, list) and all(check(item) for item in x)
-
-
-def check_step(step, step_names, pallets, missions):
-    """What is wrong with one step, or None if it is fine."""
-    if not isinstance(step, dict):
-        return "the step is empty or not {key: value, ...}"
-
-    unknown = set(step) - KEYS
-    if unknown:
-        return f"unknown {sorted(unknown)} (known: {sorted(KEYS)})"
-
-    occupies = [key for key in OCCUPIES if key in step]
-    if len(occupies) != 1:
-        return f"one of {', '.join(OCCUPIES)} per step, found {occupies or 'none'}"
-
-    if "prenota" in step:
-        p = step["prenota"]
-        if not (p and is_list_of(p, is_int) and set(p) <= pallets):
-            return f"'prenota' wants a list of pallets {sorted(pallets)}, e.g. [9, 7]"
-
-    if "cassetto" in step:
-        if not (is_int(step["cassetto"]) and step["cassetto"] > 0):
-            return "'cassetto' wants a tray number, e.g. 8"
-
-    if "pallet" in step and step["pallet"] not in pallets:
-        return f"'pallet' wants one of the pallets {sorted(pallets)}"
-    if "vai_a" in step:
-        if "pallet" not in step:
-            return "'vai_a' without 'pallet'"
-        if step["vai_a"] not in BAYS:
-            return f"unknown bay {step['vai_a']!r} (known: {sorted(BAYS)})"
-
-    for robot in ("kairos_a", "kairos_b"):
-        if robot in step:
-            m = step[robot]
-            if not (m and is_list_of(m, lambda x: isinstance(x, str))):
-                return f"'{robot}' wants a list of missions, e.g. [gotoWarehouse]"
-            unknown = set(m) - missions[robot]
-            if unknown:
-                return f"{robot}: unknown missions {sorted(unknown)} (known: the durations in linea.yml)"
-
-    def is_part(p):   # [pallet, position 1-3, part code]
-        return is_list_of(p, is_int) and len(p) == 3 and p[0] in pallets and p[1] in (1, 2, 3)
-    if not is_list_of(step.get("pezzi", []), is_part):
-        return "'pezzi' wants [pallet, posto 1-3, pezzo] entries, e.g. [[9, 1, 10]]"
-
-    after = step.get("dopo", [])
-    if not isinstance(after, list):
-        return "'dopo' wants a list of step names, e.g. [VAI_AL_MAGAZZINO]"
-    unknown = [name for name in after if name not in step_names]
-    if unknown:
-        return f"'dopo' names steps that do not exist: {unknown}"
-
-    return None
-
-
-def check_recipe(recipe):
-    pallets, missions = read_line()
-    for name, step in recipe.items():
-        if not (isinstance(name, str) and name.replace("_", "").isalnum() and name.isascii()):
-            sys.exit(f"ricetta.yml, {name}: a step name is letters, digits and _ only")
-        problem = check_step(step, recipe, pallets, missions)
-        if problem:
-            sys.exit(f"ricetta.yml, {name}: {problem}")
-
-    waits_for = {name: step.get("dopo", []) for name, step in recipe.items()}
-    try:
-        graphlib.TopologicalSorter(waits_for).prepare()
-    except graphlib.CycleError as e:
-        sys.exit(f"ricetta.yml: steps waiting for each other in a circle, they would never start: {e.args[1]}")
-
-
-# --- translating a step into calls to the machines -------------------------------------------------------------
 
 def call(machine, method, *args):
     """One remote method call, as a line of ricetta_compiti.yml."""
@@ -173,6 +58,9 @@ def translate(step):
     elif "cassetto" in step:
         machine = "warehouse"
         calls = [call("warehouse", "/Warehouse/SocketLink/extractTray", step["cassetto"])]
+    elif "rimetti_cassetto" in step:
+        machine = "warehouse"
+        calls = [call("warehouse", "/Warehouse/SocketLink/sendBackTray", step["rimetti_cassetto"])]
     elif "pallet" in step:
         pallet = step["pallet"]
         machine = f"pallet{pallet}"   # not a real machine: two steps moving the same pallet never overlap
@@ -188,50 +76,54 @@ def translate(step):
     return machine, calls
 
 
-# --- writing ---------------------------------------------------------------------------------------------------
-
-def write_steps(steps):
+def write_steps(recipe, folder=MOTORE):
     """ricetta_compiti.yml: a folder "Scheduler" with one node per step, holding its calls."""
-    out = ["# GENERATED by script/ricetta.py from resources/ricetta.yml: edit that one",
+    out = ["# GENERATED by script/ricetta.py from studenti/ricetta.yml: edit that one",
            'name: "scheduler"',
            "root:",
            "  !!FolderNode",
            '  name: "Scheduler"',
-           '  description: "resources/ricetta.yml"',
+           '  description: "studenti/ricetta.yml"',
            "  children:"]
-    for i, (name, (_machine, calls)) in enumerate(steps.items()):
+    for i, (name, step) in enumerate(recipe.items()):
         if i:
             out.append("")
         out += ["    - !!CompositeMethodNode",
                 f"      name: {json.dumps(name)}",
                 "      cfg:"]
-        out += [f"        - {c}" for c in calls]
-    OUT_STEPS.write_text("\n".join(out) + "\n")
+        out += [f"        - {c}" for c in translate(step)[1]]
+    (Path(folder) / "ricetta_compiti.yml").write_text("\n".join(out) + "\n")
 
 
-def write_plan(recipe, steps):
+def write_plan(recipe, folder=MOTORE):
     """ricetta_piano.json: the steps as one job for frost_planner (ids, dependencies, required machine)."""
     ids = {name: f"{i:04d}" for i, name in enumerate(recipe, 1)}
+    machine = {name: translate(step)[0] for name, step in recipe.items()}
     tasks = [{"id": ids[name],
               "name": name,
               "processing_time": 2,   # not used to run the line, but frost_planner wants it > 1
               "dependencies": [ids[before] for before in recipe[name].get("dopo", [])],
-              "requires": [machine],
+              "requires": [machine[name]],
               "priority": 1}
-             for name, (machine, _calls) in steps.items()]
-    machines = sorted({machine for machine, _calls in steps.values()})
+             for name in recipe]
+    machines = sorted(set(machine.values()))
     plan = {"jobs": [{"id": "ricetta", "name": "ricetta", "priority": 1, "due_date": None, "tasks": tasks}],
             "machines": [{"id": m, "name": m, "capabilities": [m]} for m in machines],
             "travel_times": {a: {b: 0 for b in machines if b != a} for a in machines}}
-    OUT_PLAN.write_text(json.dumps(plan, indent=2) + "\n")
+    (Path(folder) / "ricetta_piano.json").write_text(json.dumps(plan, indent=2) + "\n")
 
 
-def write_task_mapping(recipe):
+def task_mapping(recipe):
+    """The scheduler's task_mapping of linea.yml: step name -> its node in ricetta_compiti.yml."""
+    return {name: f"/Scheduler/{name}" for name in recipe}
+
+
+def write_task_mapping(recipe, path=LINE_CONFIG):
     """Replace the task_mapping block of linea.yml, keeping the rest of the file (and its comments) as it is."""
-    lines = LINE_CONFIG.read_text().splitlines(keepends=True)
+    lines = Path(path).read_text().splitlines(keepends=True)
     starts = [i for i, line in enumerate(lines) if line.strip().startswith("task_mapping:")]
     if len(starts) != 1:
-        sys.exit(f"{LINE_CONFIG}: expected one task_mapping block, found {len(starts)}")
+        sys.exit(f"{path}: expected one task_mapping block, found {len(starts)}")
     start = starts[0]
     indent = lines[start][:len(lines[start]) - len(lines[start].lstrip())]
 
@@ -240,18 +132,17 @@ def write_task_mapping(recipe):
         end += 1
 
     block = [f"{indent}task_mapping:   # written by script/ricetta.py\n"]
-    block += [f"{indent}  {name}: /Scheduler/{name}\n" for name in recipe]
-    LINE_CONFIG.write_text("".join(lines[:start] + block + lines[end:]))
+    block += [f"{indent}  {name}: {node}\n" for name, node in task_mapping(recipe).items()]
+    Path(path).write_text("".join(lines[:start] + block + lines[end:]))
 
 
 def main():
-    recipe = read_recipe()
-    check_recipe(recipe)
-    steps = {name: translate(step) for name, step in recipe.items()}
-    write_steps(steps)
-    write_plan(recipe, steps)
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else RECIPE
+    recipe = yaml.safe_load(path.read_text())
+    write_steps(recipe)
+    write_plan(recipe)
     write_task_mapping(recipe)
-    print(f"ricetta.yml: {len(steps)} steps written")
+    print(f"{path}: {len(recipe)} steps written")
 
 
 if __name__ == "__main__":

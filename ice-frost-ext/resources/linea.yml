@@ -4,8 +4,9 @@
 # I tempi sono misurati sulla linea vera del laboratorio ICE:
 #   - durations:  secondi che dura ogni lavoro (una lista: un valore per ogni volta che il lavoro si ripete)
 #   - nastro:     millisecondi (1 secondo = 1000 ms)
-# I valori di studenti/comanda.py (velocità, durate, parcheggi) vengono applicati a una COPIA di questo
-# file a ogni avvio (studenti/motore/avvia_comanda.py): questo resta sempre com'è.
+# I valori di studenti/comanda.py (velocità, durate, parcheggi, pallet iniziali) e la ricetta di
+# studenti/ricetta.yml vengono applicati a una COPIA di questo file a ogni avvio
+# (studenti/motore/avvia_comanda.py): questo resta sempre com'è.
 # Run configuration of src/Linea.lf (Frost loads resources/<program name>.yml); logging_level per reactor.
 time_precision: MSECS
 logging_level: ERROR
@@ -53,8 +54,8 @@ reactors:
               "2": {parameters: {forward_time: 4292, backward_time: 2809}}
               "3": {parameters: {forward_time: 2000, backward_time: 3492}}
 
-  # IL CAPOREPARTO: esegue la ricetta (resources/ricetta.yml), un passo dopo l'altro.
-  # [motore] i due file sotto li scrive script/ricetta.py dalla ricetta: non modificarli a mano.
+  # IL CAPOREPARTO: esegue la ricetta (studenti/ricetta.yml), un passo dopo l'altro.
+  # [motore] i due file sotto e task_mapping li scrive script/ricetta.py dalla ricetta: non modificarli a mano.
   scheduler:
     logging_level: WARNING
     parameters:
@@ -65,6 +66,7 @@ reactors:
         ESTRAI_CASSETTO: /Scheduler/ESTRAI_CASSETTO
         VAI_AL_MAGAZZINO: /Scheduler/VAI_AL_MAGAZZINO
         PRENDI_PEZZI: /Scheduler/PRENDI_PEZZI
+        RIMETTI_CASSETTO: /Scheduler/RIMETTI_CASSETTO
         VAI_ALLA_BAIA: /Scheduler/VAI_ALLA_BAIA
         P9_ALLA_BAIA: /Scheduler/P9_ALLA_BAIA
         CARICA_SCHEDA: /Scheduler/CARICA_SCHEDA
@@ -78,7 +80,7 @@ reactors:
     parameters: {data_model_path: "../ice-frost/resources/data_model/warehouse.yml"}
 
   # I ROBOT MOBILI RB-KAIROS: un carrello con un braccio robotico. Fanno "missioni" (vai al magazzino,
-  # prendi un pezzo, posalo sul pallet...). Nella ricetta lavora kairos_a; kairos_b resta parcheggiato.
+  # prendi un pezzo, posalo sul pallet...). Nella ricetta normale lavora kairos_a; kairos_b resta parcheggiato.
   kairos_a:
     parameters:
       data_model_path: "../ice-frost/resources/data_model/rbkairos.yml"
@@ -105,7 +107,7 @@ reactors:
         home: 14.2
 
   # LE CELLE: nella linea vera lavorano il prodotto finito (una scheda elettronica chiusa tra due coperchi).
-  # La ricetta di questa versione non le usa: restano accese e ferme.
+  # La ricetta non le usa: restano accese e ferme (i pallet però possono andare nelle loro baie).
   cell1:   # collaudo della scheda elettronica
     parameters:
       data_model_path: "../ice-frost/resources/data_model/cell1.yml"

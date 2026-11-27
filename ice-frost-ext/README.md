@@ -1,15 +1,15 @@
 # ice-frost-ext
 
 The production line on the ice-frost models (`../ice-frost`, submodule, imported as is) and its publishing on
-Kafka for ICE Teach. For the students: [LEGGIMI.md](LEGGIMI.md) (Italian, no ICE background assumed).
+Kafka for ICE Teach. For the students: [../studenti/README.md](../studenti/README.md) (Italian, no ICE
+background assumed).
 
-Two parts. What the students read (commented in Italian):
+Two parts. What the curious students may read (commented in Italian):
 
 | File | What |
 |---|---|
 | `src/Linea.lf` | the line: machine instances and the Frost link; Frost loads `resources/linea.yml` by program name |
-| `resources/linea.yml` | run configuration: model timings measured on a recorded run; `studenti/motore/avvia_comanda.py` writes the students' values into the container's copy |
-| `resources/ricetta.yml` | the recipe |
+| `resources/linea.yml` | run configuration: model timings measured on a recorded run; `studenti/motore/avvia_comanda.py` writes the students' values and recipe into the container's copy |
 
 The engine (`motore`, marked `[motore]` where it shows in the files above):
 
@@ -21,8 +21,8 @@ The engine (`motore`, marked `[motore]` where it shows in the files above):
 | `src/motore/conveyor_twin.py` | pallet motion for ICE Teach's FrostTwin, observed from the conveyor model's FIFOs and bays |
 | `src/motore/semplice.py` | the students' events on the `fabbrica` topic (read by `../studenti/motore/eventi.py`) |
 | `../ros_bridge/ros_bridge.py` | Kairos pose and arm, made up from the missions |
-| `resources/motore/` | `kafka_bridge.yml` (the bridge's empty data model); `ricetta_compiti.yml`, `ricetta_piano.json`: GENERATED from the recipe |
-| `script/ricetta.py` | `resources/ricetta.yml` → `resources/motore/ricetta_*` and the `task_mapping` of `linea.yml` (the Docker build runs it) |
+| `resources/motore/` | `kafka_bridge.yml` (the bridge's empty data model); `ricetta_compiti.yml`, `ricetta_piano.json`: GENERATED from the normal recipe |
+| `script/ricetta.py` | the recipe `../studenti/ricetta.yml` → `resources/motore/ricetta_*` and the `task_mapping` of `linea.yml`: translates each step into calls to the machines (it does not check: `../studenti/motore/controlla_ricetta.py` does, first). The Docker build runs it on the normal recipe; at every start `avvia_comanda.py` on the students' copy |
 | `script/wait_unity.py` | run by the container first: creates the FrostTwin topics and the students' `fabbrica`, waits for ICE Teach on Kafka |
 | `test/test_bridge.py` | self-check of the conveyor twin |
 
@@ -45,3 +45,4 @@ the repository root), service `frost-ext` of `../docker-compose.yml`. Without Do
     source .venv/bin/activate && python script/ricetta.py && lfc src/Linea.lf
     KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:1 python src-gen/Linea/Linea.py   # offline (no Kafka), fast
     python test/test_bridge.py && python src/motore/semplice.py && python ../ros_bridge/ros_bridge.py
+    python ../studenti/motore/controlla_ricetta.py && python ../studenti/motore/esercizi_ricetta.py

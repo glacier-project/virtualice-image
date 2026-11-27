@@ -51,6 +51,18 @@
         },
         {
           "id": "0005",
+          "name": "RIMETTI_CASSETTO",
+          "processing_time": 2,
+          "dependencies": [
+            "0004"
+          ],
+          "requires": [
+            "warehouse"
+          ],
+          "priority": 1
+        },
+        {
+          "id": "0006",
           "name": "VAI_ALLA_BAIA",
           "processing_time": 2,
           "dependencies": [
@@ -62,7 +74,7 @@
           "priority": 1
         },
         {
-          "id": "0006",
+          "id": "0007",
           "name": "P9_ALLA_BAIA",
           "processing_time": 2,
           "dependencies": [
@@ -75,12 +87,12 @@
           "priority": 1
         },
         {
-          "id": "0007",
+          "id": "0008",
           "name": "CARICA_SCHEDA",
           "processing_time": 2,
           "dependencies": [
-            "0005",
-            "0006"
+            "0006",
+            "0007"
           ],
           "requires": [
             "kairos_a"
@@ -88,11 +100,11 @@
           "priority": 1
         },
         {
-          "id": "0008",
+          "id": "0009",
           "name": "P9_IN_LINEA",
           "processing_time": 2,
           "dependencies": [
-            "0007"
+            "0008"
           ],
           "requires": [
             "pallet9"
@@ -100,11 +112,11 @@
           "priority": 1
         },
         {
-          "id": "0009",
+          "id": "0010",
           "name": "P7_ALLA_BAIA",
           "processing_time": 2,
           "dependencies": [
-            "0007"
+            "0008"
           ],
           "requires": [
             "pallet7"
@@ -112,11 +124,11 @@
           "priority": 1
         },
         {
-          "id": "0010",
+          "id": "0011",
           "name": "CARICA_COPERCHI",
           "processing_time": 2,
           "dependencies": [
-            "0009"
+            "0010"
           ],
           "requires": [
             "kairos_a"
@@ -124,11 +136,11 @@
           "priority": 1
         },
         {
-          "id": "0011",
+          "id": "0012",
           "name": "AL_PARCHEGGIO",
           "processing_time": 2,
           "dependencies": [
-            "0010"
+            "0011"
           ],
           "requires": [
             "kairos_a"

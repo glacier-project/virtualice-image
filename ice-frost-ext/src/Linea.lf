@@ -27,9 +27,9 @@ target Python{
 //  In fondo al file c'è l'elenco delle macchine. Le macchine si parlano con dei messaggi, attraverso
 //  la "rete" link; il caporeparto (scheduler) dice a ognuna cosa fare, seguendo la ricetta.
 //
-//    la ricetta (l'ordine dei lavori)      resources/ricetta.yml
+//    la ricetta (l'ordine dei lavori)      studenti/ricetta.yml
 //    i tempi di ogni macchina              resources/linea.yml
-//    cosa cambiano i ragazzi               studenti/comanda.py
+//    cosa cambiano i ragazzi               studenti/comanda.py, studenti/ricetta.yml
 //
 //  Le righe marcate [motore] servono a far funzionare tutto: non servono per capire la linea.
 //  The models are those of the ice-frost submodule; KafkaBridge publishes the line for ICE Teach
@@ -66,7 +66,7 @@ main reactor{
     conveyor = new CellConveyor(name="conveyor", _update_step = 1 msec, update_interval = 100 msec)  // il nastro trasportatore
     warehouse = new Warehouse(name="warehouse", update_interval = 100 msec)  // il magazzino verticale
     kairos_a = new Kairos(name="kairos_a", update_interval = 100 msec)       // robot mobile A: porta i pezzi sulla linea
-    kairos_b = new Kairos(name="kairos_b", update_interval = 100 msec)       // robot mobile B: qui resta parcheggiato
+    kairos_b = new Kairos(name="kairos_b", update_interval = 100 msec)       // robot mobile B: lavora se è nella ricetta
     cell1 = new Cell1(name="cell1", update_interval = 100 msec)              // cella 1: collaudo della scheda
     cell2 = new Cell2(name="cell2", update_interval = 100 msec)              // cella 2: fresatura e incisione
     cell4 = new Cell4(name="cell4", update_interval = 100 msec)              // cella 4: robot che monta i pezzi

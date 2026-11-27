@@ -26,12 +26,14 @@ COPY ice-frost ice-frost
 COPY kafka/contract.json kafka/
 COPY ros_bridge ros_bridge
 COPY utils utils
+# the normal recipe: the students' copy (studenti/ is mounted at run time) replaces it when it is right
+COPY studenti/ricetta.yml studenti/ricetta.yml
 COPY ice-frost-ext ice-frost-ext
 # lf-packages is a symlink: a plain text file in a Windows checkout without symlink support
 RUN rm -rf ice-frost-ext/lf-packages && ln -s ../ice-frost/lf-packages ice-frost-ext/lf-packages
 
 WORKDIR /app/ice-frost-ext
-# the scheduler files from resources/ricetta.yml: never out of date in the image
+# the scheduler files from the normal recipe (../studenti/ricetta.yml): never out of date in the image
 RUN python script/ricetta.py && lfc src/Linea.lf
 
 # --- run -----------------------------------------------------------------------------------------------------
@@ -39,16 +41,19 @@ FROM python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c9
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PATH=/venv/bin:$PATH
 COPY --from=build /venv /venv
 COPY --from=build /app /app
-# pristine run configuration and Kairos poses: studenti/motore/avvia_comanda.py starts from these at every start.
-# Not root: the user "app" can write only the two files avvia_comanda.py writes; the code stays root's, read only.
-RUN mkdir /app/originali && cp /app/ice-frost-ext/resources/linea.yml /app/ros_bridge/kairos_waypoints.json /app/originali/ \
+# pristine run configuration, scheduler files (normal recipe) and Kairos poses: studenti/motore/avvia_comanda.py
+# starts from these at every start. Not root: the user "app" can write only the four files avvia_comanda.py
+# writes; the code stays root's, read only.
+ARG WRITTEN="/app/ice-frost-ext/resources/linea.yml /app/ice-frost-ext/resources/motore/ricetta_compiti.yml \
+             /app/ice-frost-ext/resources/motore/ricetta_piano.json /app/ros_bridge/kairos_waypoints.json"
+RUN mkdir /app/originali && cp $WRITTEN /app/originali/ \
     && useradd --system --no-create-home app \
-    && chown app /app/ice-frost-ext/resources/linea.yml /app/ros_bridge/kairos_waypoints.json
+    && chown app $WRITTEN
 USER app
 WORKDIR /app/ice-frost-ext
-# studenti/ is mounted at /app/studenti (docker-compose.yml). The students' comanda.py applied (never fatal) and
-# then checked again at every save (--guarda, in the background: the same log), waits for ICE Teach (Unity) on
-# Kafka, then runs the line in real time until the recipe is done (Kairos A loads the parts and parks; at most 2 h,
-# the Linea.lf timeout). Then the container stays up (wait: --guarda never ends), so saves are still checked for
-# the rest of the lesson.
+# studenti/ is mounted at /app/studenti (docker-compose.yml). The students' comanda.py and ricetta.yml applied
+# (never fatal) and then checked again at every save (--guarda, in the background: the same log), waits for ICE
+# Teach (Unity) on Kafka, then runs the line in real time until the recipe is done (at most 2 h, the Linea.lf
+# timeout). Then the container stays up (wait: --guarda never ends), so saves are still checked for the rest of
+# the lesson.
 CMD ["sh", "-c", "python /app/studenti/motore/avvia_comanda.py; python /app/studenti/motore/avvia_comanda.py --guarda & python script/wait_unity.py && python src-gen/Linea/Linea.py --fast false; echo 'la produzione è finita: per ripartire chiudi e riapri ICE Teach'; wait"]
