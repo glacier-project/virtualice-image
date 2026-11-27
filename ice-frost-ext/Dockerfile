@@ -29,7 +29,8 @@ COPY utils utils
 # the normal recipe: the students' copy (studenti/ is mounted at run time) replaces it when it is right
 COPY studenti/ricetta.yml studenti/ricetta.yml
 COPY ice-frost-ext ice-frost-ext
-# lf-packages is a symlink: a plain text file in a Windows checkout without symlink support
+# lf-packages is a symlink, left out of the build context (.dockerignore: Docker Desktop cannot read it when the
+# installer clones on a Windows folder, or it is a plain text file there): recreated here
 RUN rm -rf ice-frost-ext/lf-packages && ln -s ../ice-frost/lf-packages ice-frost-ext/lf-packages
 
 WORKDIR /app/ice-frost-ext

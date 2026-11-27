@@ -11,3 +11,6 @@ kafka/client.properties
 **/*.jsonl
 ice-frost-ext/bin
 ice-frost-ext/include
+# symlink: unreadable by Docker Desktop when git (Linux container) created it on a Windows folder; the
+# Dockerfile recreates it
+ice-frost-ext/lf-packages
