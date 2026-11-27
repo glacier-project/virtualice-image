@@ -1,0 +1,100 @@
+# =====================================================================================
+#  LA RICETTA
+#
+#  Qui decidi COSA fa la fabbrica e IN CHE ORDINE. Ogni riga è un passo:
+#      NOME_DEL_PASSO: {parola: valore, parola: valore}
+#  Un passo parte quando sono finiti tutti i passi scritti nel suo  dopo;
+#  i passi senza  dopo  partono subito, tutti insieme.
+#
+#  Passo per passo: tutorial/tutorial_ricetta.md
+#
+#  Per provare:  salva (Ctrl+S) e guarda i Logs di frost-ext, sotto "Lezione 9 · la ricetta":
+#      ✔ la fabbrica usa la TUA ricetta     ✗ c'è un errore: la fabbrica usa la ricetta normale
+#  La fabbrica usa la ricetta dalla prossima volta che apri ICE Teach.
+#
+#  Le parole di un passo:
+#    dopo: [A, B]                il passo parte quando A e B sono finiti
+#  e UNA di queste (ogni passo fa lavorare una macchina sola):
+#    cassetto: 8                 il magazzino porta fuori il cassetto 8   (cassetti: 1 2 3 4 5 6 8)
+#    rimetti_cassetto: 8         il magazzino rimette a posto il cassetto 8
+#    pallet: 9, vai_a: carico    il pallet 9 va in una baia; il passo finisce quando ci arriva
+#                                baie: carico  cella1  cella2  cella4  controllo (fa una foto al pallet)
+#    kairos_a: [missione, ...]   Kairos A fa le missioni, una dopo l'altra   (kairos_b: Kairos B)
+#  e, se vuoi, alla fine del passo:
+#    pezzi: [[9, 1, 10]]         sul pallet 9, al posto 1, ora c'è il pezzo 10
+#                                pezzi: 10 scheda, 11 coperchio sopra, 12 coperchio sotto, 0 niente
+#
+#  Le missioni dei robot (go = vai, pick = prendi, place = posa, drop = butta, home = al parcheggio):
+#    kairos_a   gotoWarehouse  pickCovertopFromWarehouse  pickCoverbottomFromWarehouse
+#               pickBoardFromWarehouse  gotoLoadUnloadBay  placeBoardToPallet
+#               placeCovertopToPallet  placeCoverbottomToPallet  home
+#    kairos_b   gotoCell5Bay  pickCovertopFromPallet  pickCoverbottomFromPallet
+#               gotoTrashBin  dropCoversToTrashBin  home
+#
+#  Regole d'oro:
+#    - dopo i due punti ci va uno spazio:   cassetto: 8    (non  cassetto:8)
+#    - le parentesi si chiudono:  { }  [ ]
+#    - dopo  #  c'è un commento: la fabbrica lo ignora
+# =====================================================================================
+
+# Kairos A prende i pezzi dal magazzino, li carica sui pallet alla baia di carico e torna al
+# parcheggio (PARCHEGGIO_KAIROS_A di comanda.py).
+
+ESTRAI_CASSETTO:  {cassetto: 8}
+VAI_AL_MAGAZZINO: {kairos_a: [gotoWarehouse]}
+PRENDI_PEZZI:     {dopo: [VAI_AL_MAGAZZINO, ESTRAI_CASSETTO],
+                   kairos_a: [pickCovertopFromWarehouse, pickCoverbottomFromWarehouse, pickBoardFromWarehouse]}
+RIMETTI_CASSETTO: {dopo: [PRENDI_PEZZI], rimetti_cassetto: 8}
+VAI_ALLA_BAIA:    {dopo: [PRENDI_PEZZI], kairos_a: [gotoLoadUnloadBay]}
+P9_ALLA_BAIA:     {dopo: [PRENDI_PEZZI], pallet: 9, vai_a: carico}
+CARICA_SCHEDA:    {dopo: [VAI_ALLA_BAIA, P9_ALLA_BAIA], kairos_a: [placeBoardToPallet], pezzi: [[9, 1, 10]]}
+P9_IN_LINEA:      {dopo: [CARICA_SCHEDA], pallet: 9, vai_a: cella1}     # libera la baia per il pallet 7
+P7_ALLA_BAIA:     {dopo: [CARICA_SCHEDA], pallet: 7, vai_a: carico}
+CARICA_COPERCHI:  {dopo: [P7_ALLA_BAIA], kairos_a: [placeCovertopToPallet, placeCoverbottomToPallet],
+                   pezzi: [[7, 2, 11], [7, 3, 12]]}
+AL_PARCHEGGIO:    {dopo: [CARICA_COPERCHI], kairos_a: [home]}
+
+
+# -------------------------------------------------------------------------------------
+#  LEZIONE 9 · La ricetta: che cosa fa la fabbrica, e in che ordine
+# -------------------------------------------------------------------------------------
+#  Gli esercizi vanno in ordine. Dopo ognuno salva e leggi il log di frost-ext:
+#      ✔ fatto     … ancora da fare     ✗ fatto, ma c'è qualcosa che non va (e il perché)
+#  Poi apri ICE Teach e guarda la tua fabbrica.
+#  Dove trovi ???  li sostituisci tu. Per accendere una riga togli il # all'inizio
+#  (solo il #: il nome del passo deve partire dal bordo, senza spazi davanti).
+
+# 9.1  Un altro cassetto. Kairos A prende i pezzi dal cassetto 5 invece che dall'8.
+#      Cambia ESTRAI_CASSETTO e RIMETTI_CASSETTO, qui sopra.                ← COMPLETA
+
+# 9.2  Più in fretta. Il pallet 9 va alla baia solo dopo PRENDI_PEZZI, ma non serve: può
+#      partire subito. Togli da P9_ALLA_BAIA tutto il  dopo: [...],          ← COMPLETA
+#      virgola compresa.
+#      Con ascolta.py guarda: la produzione finisce prima?
+
+# 9.3  Il pallet 9, dopo la scheda, va alla cella 2 invece che alla cella 1.
+#      Cambia P9_IN_LINEA.                                                  ← COMPLETA
+
+# 9.4  Il controllo. Quando il pallet 7 ha i coperchi, va alla baia controllo: in ICE Teach
+#      la telecamera gli fa una foto.                                       ← COMPLETA
+#P7_AL_CONTROLLO:  {dopo: [???], pallet: 7, vai_a: ???}
+
+# 9.5  Kairos B va al controllo (missione gotoCell5Bay), quando il pallet 7 è arrivato.
+#                                                                           ← COMPLETA
+#B_VA:             {dopo: [???], kairos_b: [???]}
+
+# 9.6  Kairos B toglie i due coperchi dal pallet 7 (pickCovertopFromPallet e
+#      pickCoverbottomFromPallet). Poi ai posti 2 e 3 del pallet 7 non c'è più niente: pezzo 0.
+#                                                                           ← COMPLETA
+#B_TOGLIE:         {dopo: [B_VA], kairos_b: [???, ???], pezzi: [[7, 2, ???], [7, 3, ???]]}
+
+# 9.7  Kairos B butta i coperchi nel cestino (gotoTrashBin, dropCoversToTrashBin) e torna al
+#      parcheggio (home). Questa volta la riga la scrivi tutta tu, qui sotto, dal bordo:
+#      il passo B_BUTTA. Copia la forma di B_TOGLIE.                       ← COMPLETA
+
+
+# 9.8  Anche il pallet 9 va al controllo. Ma nella baia c'è già il 7, e in una baia sta un
+#      pallet alla volta! Scrivi due passi, qui sotto:
+#        P7_TORNA:        quando Kairos B ha tolto i coperchi, il pallet 7 torna alla baia di carico
+#        P9_AL_CONTROLLO: il pallet 9 va al controllo, dopo P7_TORNA e dopo P9_IN_LINEA
+#      Se sbagli l'ordine, il log ti dice perché la fabbrica si bloccherebbe.   ← COMPLETA
